@@ -6,11 +6,12 @@
 
 **29 Sep** — Set up the face recognition engine using InsightFace (`app/ai/face_model.py`).
 
-- Added a function that reads a photo and turns it into a unique number pattern (embedding) that represents that person's face.
+- Added function that reads a photo and turns it into a unique number pattern (embedding) that represents that person's face.
 - The system only accepts photos with exactly one face — it rejects photos with no face or multiple faces.
 - Added a matching function that compares two face embeddings and decides if they belong to the same person.
 - The AI model loads once when the app starts and stays in memory — no repeated loading.
 - Created a database table (`app/models/face_embedding.py`) to save each employee's face data so it can be used later for recognition.
+- Built the `POST /api/v1/face/recognize` endpoint, connecting the matching logic to a FastAPI route that accepts an image and returns whether it matches a registered employee.
 
 ---
 
