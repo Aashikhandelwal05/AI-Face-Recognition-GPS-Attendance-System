@@ -1,0 +1,31 @@
+# ─── Web framework ────────────────────────────────────────────────────────────
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
+python-multipart==0.0.17       # Required for multipart/form-data (file uploads)
+
+# ─── Settings ─────────────────────────────────────────────────────────────────
+pydantic==2.10.3
+pydantic-settings==2.6.1
+
+# ─── Database ─────────────────────────────────────────────────────────────────
+sqlmodel==0.0.22
+sqlalchemy==2.0.36
+
+# ─── AI / Face Recognition ────────────────────────────────────────────────────
+# insightface 2.0 ships pre-built wheels for Python 3.12 on Windows — no C++ build
+# tools required. FaceAnalysis + .get() + .embedding APIs are unchanged from 0.7.3.
+insightface==2.0
+onnxruntime==1.24.1            # CPU inference; swap for onnxruntime-gpu for CUDA
+# opencv-python 5.0.0 is installed by insightface 2.0 as a dependency.
+# Do NOT pin opencv-python-headless here — both packages share the cv2 namespace
+# and having both installed causes a version conflict. insightface 2.0 pulls in
+# opencv-python 5.0.0 automatically; cv2 5.0.0 is fully compatible with this project.
+numpy==2.5.3
+
+# ─── Testing ──────────────────────────────────────────────────────────────────
+pytest==8.3.4
+pytest-asyncio==0.24.0
+httpx==0.27.2                  # Required by FastAPI TestClient
+
+# ─── Utilities ────────────────────────────────────────────────────────────────
+python-dotenv==1.0.1
