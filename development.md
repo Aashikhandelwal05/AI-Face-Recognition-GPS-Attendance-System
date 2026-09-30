@@ -56,6 +56,7 @@
 - Tested registration with multiple valid images of the same person. Registration succeeded and embeddings were stored successfully.
 - Tested registering the same employee ID a second time. Correctly rejected with HTTP 409, confirming the employee is already registered.
 - Tested uploading a non-image file (PDF) as a face photo. Correctly rejected with HTTP 415, with a clear list of allowed file types returned in the response.
+- Tested a request with no API key included. Correctly rejected with HTTP 401 and a "Missing API key" message.
 
 ---
 
