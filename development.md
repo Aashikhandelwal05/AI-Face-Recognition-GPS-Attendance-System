@@ -54,6 +54,8 @@
 - Tested registration with an image containing multiple faces. Correctly rejected request with HTTP 422 because exactly one face is required.
 - Tested face recognition with an unregistered person. Correctly returned `recognized=false`, `employee_id=null`, similarity 0.1227 below threshold 0.55.
 - Tested registration with multiple valid images of the same person. Registration succeeded and embeddings were stored successfully.
+- Tested registering the same employee ID a second time. Correctly rejected with HTTP 409, confirming the employee is already registered.
+- Tested uploading a non-image file (PDF) as a face photo. Correctly rejected with HTTP 415, with a clear list of allowed file types returned in the response.
 
 ---
 
