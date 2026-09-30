@@ -14,13 +14,52 @@
 
 ---
 
-## Task 3 — Fixing Dependencies, Security Issue & Testing
+## Task 3 — Dependency Fix
 
-**30 Sep** — Got the project running, fixed a security problem in face matching, and confirmed all tests pass.
+**30 Sep** — Fixed the InsightFace installation issue by updating the required package versions.
 
-- The project was failing to install because one of its packages (`insightface`) needed a C++ compiler to build itself, which most machines don't have set up. Switched to a newer version that comes pre-built, so it installs without any extra tools.
-- Along with that, updated the numpy and opencv version pins in `requirements.txt` to match what's actually installed and working — the old pinned versions conflicted with the newer insightface.
-- During live testing, discovered a security issue: the system was accepting photos of two completely different people as a match. This happened because the similarity threshold (the minimum score required to count as a match) was set too low at `0.4`. A wrong person scored `0.4117` and was incorrectly let through.
+- The project was failing to install because `insightface` needed a C++ compiler to build itself, which most machines don't have set up. Switched to a newer version that comes pre-built, so it installs without any extra tools.
+- Updated the numpy and opencv version pins in `requirements.txt` to match what's actually installed and working — the old pinned versions conflicted with the newer insightface.
+- Verified imports for InsightFace, ONNX Runtime, NumPy, and OpenCV all succeed.
+
+---
+
+## Task 3 — Backend Integration
+
+**30 Sep** — Integrated the face recognition module with the FastAPI backend and validated the related APIs.
+
+- Connected the existing face recognition module (from Task 2) with the FastAPI backend.
+
+---
+
+## Task 3 — Face Recognition API
+
+**30 Sep** — Validated the face registration and face recognition API flow and fixed integration issues.
+
+- Tested face registration and recognition API integration end-to-end.
+- During live testing, discovered a security issue: the system was accepting photos of two completely different people as a match. The similarity threshold was set too low at `0.4`. A wrong person scored `0.4117` and was incorrectly let through.
 - Raised the threshold to `0.55` in the `.env` file. At this level, different people are correctly rejected and the right person still gets matched.
 - Ran all 158 automated tests — everything passed.
 - Started the live server and tested registering an employee and marking attendance through the browser interface at `/docs`.
+
+---
+
+## Task 3 — API Validation
+
+**30 Sep** — Tested API inputs, responses and basic error handling for the face-recognition endpoints.
+
+- Tested registration with multiple images of different identities. Correctly rejected mixed identities with HTTP 409; no invalid registration created.
+- Tested registration with an image containing no face. Correctly rejected request with HTTP 422 and returned "No face detected".
+- Tested registration with an image containing multiple faces. Correctly rejected request with HTTP 422 because exactly one face is required.
+- Tested face recognition with an unregistered person. Correctly returned `recognized=false`, `employee_id=null`, similarity 0.1227 below threshold 0.55.
+- Tested registration with multiple valid images of the same person. Registration succeeded and embeddings were stored successfully.
+
+---
+
+## Task 3 — Employees Management APIs
+
+**30 Sep** — Completed the remaining Task 3 endpoints and confirmed the system updates live.
+
+- Built `GET /api/v1/face/{employee_id}` to fetch a registered employee's details.
+- Built `DELETE /api/v1/face/{employee_id}` to remove an employee and all of their stored face embeddings.
+- Verified dynamic loading: registered a new employee while the server was already running, and confirmed they were recognized immediately, with no restart needed.
