@@ -67,3 +67,40 @@
 - Built `GET /api/v1/face/{employee_id}` to fetch a registered employee's details.
 - Built `DELETE /api/v1/face/{employee_id}` to remove an employee and all of their stored face embeddings.
 - Verified dynamic loading: registered a new employee while the server was already running, and confirmed they were recognized immediately, with no restart needed.
+
+---
+
+## Task 4 — GPS Geofencing & Attendance API
+
+**1 oct** — Built GPS-based location verification and combined it with face recognition for the attendance system.
+
+- Implemented the Haversine distance calculation function and tested it with sample coordinates.
+- Added office coordinates and the 100m geofence radius as configurable values in `.env`.
+- Built a location validation service that compares an employee's reported location against the office location and flags whether they're inside or outside the geofence.
+- Built the `POST /api/v1/face/attendance/mark` endpoint, which verifies face recognition and location together before marking attendance.
+- Implemented a duplicate-attendance-per-day check to prevent a second successful entry for the same employee on the same day.
+- Attendance records are stored with date, time, coordinates, distance, score and status for audit purposes.
+
+**API Validation**
+- Tested marking attendance with a valid face and location inside the geofence. Completed successfully; attendance marked as present.
+- Tested marking attendance with a valid face but a location outside the geofence. Correctly rejected; distance exceeded the 100m limit.
+- Tested marking attendance with a location exactly on the 100m boundary. Correctly accepted as valid.
+- Tested marking attendance with invalid GPS coordinates. Correctly rejected with a validation error.
+- Tested marking attendance a second time on the same day. Correctly rejected, confirming duplicate-attendance protection.
+- Tested marking attendance with an unregistered face but a valid location. Correctly rejected as the face was not recognized.
+
+**Testing & Integration**
+- Ran through the full registration, recognition and attendance flow end to end; all components worked together correctly.
+- Wrote unit tests for the Haversine function and geofence logic — passing.
+- Wrote API tests for the attendance endpoint covering success and failure cases — passing.
+
+---
+
+## Task 5 — Docker, Documentation & Deployment
+
+**1 oct** — Packaged the application for deployment and finalized documentation.
+
+- Finalized the Dockerfile and `requirements.txt` with pinned versions for reproducible builds.
+- Built and ran the project in a Docker container to confirm it works correctly.
+- Updated the README with full setup steps and environment variable documentation.
+- Pushed the final code to GitHub.
