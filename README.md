@@ -145,8 +145,10 @@ cp .env.example .env
 ## Running Locally
 
 ### Prerequisites
-- Python 3.11+
+- **Python 3.12** (required — `pydantic-core` and other packages ship pre-built wheels for 3.12; Python 3.13+ requires compiling from source which needs MSVC Build Tools)
 - (Optional) CUDA-capable GPU — not required, model runs on CPU
+
+> The repo includes a `.python-version` file pinned to `3.12`. Tools like `uv` and `pyenv` pick this up automatically.
 
 ### Setup
 
@@ -157,16 +159,26 @@ cd "-AI-Face-Recognition-GPS-Attendance-System"
 
 # 2. Create and activate virtual environment
 python -m venv venv
-# Windows
-venv\Scripts\activate
+
+# Windows (PowerShell)
+.\venv\Scripts\Activate.ps1
+
 # macOS / Linux
 source venv/bin/activate
+```
 
+> **Windows tip:** If `python` still resolves to 3.14 after activation, use the venv executables directly:
+> ```powershell
+> .\venv\Scripts\python.exe -m pip install --upgrade pip
+> .\venv\Scripts\pip.exe install -r requirements.txt
+> ```
+
+```bash
 # 3. Install dependencies
 pip install -r requirements.txt
 
 # 4. Configure environment
-cp .env.example .env
+cp .env.example .env   # Windows: copy .env.example .env
 # Edit .env — set your API_KEY, office coordinates
 
 # 5. Start the server
@@ -185,21 +197,163 @@ The API is now live at **http://localhost:8000**
 
 ## Running with Docker
 
-```bash
-# Build
-docker build -t attendance-api .
+The project ships a **multi-stage Dockerfile** (`python:3.12-slim`). Stage 1 installs all dependencies; Stage 2 copies only the installed packages and app code — keeping the final image lean.
 
-# Run
+### 1. Build the image
+
+```bash
+docker build -t attendance-api .
+```
+
+> First build takes ~3–5 minutes (downloads packages). Subsequent builds are fast thanks to layer caching.
+
+---
+
+### 2. Run the container
+
+**Minimal (development):**
+
+```bash
 docker run -d \
   --name attendance-api \
   -p 8000:8000 \
   -e API_KEY=your_secure_key_here \
+  attendance-api
+```
+
+**Full (recommended for production):**
+
+```bash
+# Generate a strong API key first
+API_KEY=$(python -c "import secrets; print(secrets.token_hex(32))")
+
+docker run -d \
+  --name attendance-api \
+  --restart unless-stopped \
+  -p 8000:8000 \
+  -e API_KEY=$API_KEY \
   -e OFFICE_LATITUDE=28.6139 \
   -e OFFICE_LONGITUDE=77.2090 \
+  -e GEOFENCE_RADIUS_M=100 \
+  -e RECOGNITION_THRESHOLD=0.55 \
+  -e APP_ENV=production \
+  -e LOG_LEVEL=INFO \
   -v $(pwd)/data:/app/data \
   -v insightface_models:/root/.insightface \
   attendance-api
 ```
+
+> **Windows PowerShell** — replace `$(pwd)` with `${PWD}`:
+> ```powershell
+> docker run -d --name attendance-api -p 8000:8000 `
+>   -e API_KEY=your_secure_key_here `
+>   -v ${PWD}/data:/app/data `
+>   -v insightface_models:/root/.insightface `
+>   attendance-api
+> ```
+
+---
+
+### 3. Volumes (important)
+
+| Volume | Purpose |
+|---|---|
+| `/app/data` | SQLite database (`attendance.db`) — persist between container restarts |
+| `/root/.insightface` | buffalo_l model cache (~500 MB) — avoids re-downloading on every start |
+
+Without the `.insightface` volume, the model re-downloads (~500 MB) every time the container starts.
+
+---
+
+### 4. Docker Compose (recommended)
+
+Create a `docker-compose.yml` in the project root:
+
+```yaml
+services:
+  attendance-api:
+    build: .
+    container_name: attendance-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      API_KEY: ${API_KEY}
+      OFFICE_LATITUDE: ${OFFICE_LATITUDE:-28.6139}
+      OFFICE_LONGITUDE: ${OFFICE_LONGITUDE:-77.2090}
+      GEOFENCE_RADIUS_M: ${GEOFENCE_RADIUS_M:-100}
+      RECOGNITION_THRESHOLD: ${RECOGNITION_THRESHOLD:-0.55}
+      DATABASE_URL: sqlite:///./data/attendance.db
+      APP_ENV: production
+      LOG_LEVEL: INFO
+    volumes:
+      - ./data:/app/data
+      - insightface_models:/root/.insightface
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s   # extra time for model download on first start
+
+volumes:
+  insightface_models:
+```
+
+Then:
+
+```bash
+# Copy your env vars
+cp .env.example .env
+# Edit .env to set API_KEY and office coordinates
+
+# Start
+docker compose up -d
+
+# View logs
+docker compose logs -f
+
+# Stop
+docker compose down
+```
+
+---
+
+### 5. Useful container commands
+
+```bash
+# Check live logs
+docker logs -f attendance-api
+
+# Health check
+curl http://localhost:8000/health
+
+# Open a shell inside the container
+docker exec -it attendance-api bash
+
+# Stop and remove
+docker stop attendance-api && docker rm attendance-api
+
+# Rebuild after code changes
+docker compose up -d --build
+```
+
+---
+
+### 6. Environment variables reference (Docker)
+
+All env vars from the table above can be passed with `-e KEY=VALUE` or via `.env` file when using Docker Compose.
+
+| Variable | Docker default | Notes |
+|---|---|---|
+| `API_KEY` | *(required — no default)* | Set a strong random value |
+| `DATABASE_URL` | `sqlite:///./data/attendance.db` | Mount `/app/data` to persist |
+| `OFFICE_LATITUDE` | `28.6139` | Override with your office coordinates |
+| `OFFICE_LONGITUDE` | `77.2090` | Override with your office coordinates |
+| `GEOFENCE_RADIUS_M` | `100` | Metres |
+| `RECOGNITION_THRESHOLD` | `0.4` (Dockerfile) / `0.55` (recommended) | Set to `0.55` in `.env` |
+
+> **Note:** The Dockerfile sets `RECOGNITION_THRESHOLD=0.4` as a baseline default. Override this to `0.55` in your `.env` or `-e` flag — that value was calibrated to eliminate false positives.
 
 ---
 

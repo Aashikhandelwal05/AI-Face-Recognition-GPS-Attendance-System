@@ -16,12 +16,8 @@ sqlalchemy==2.0.36
 # tools required. FaceAnalysis + .get() + .embedding APIs are unchanged from 0.7.3.
 insightface==2.0
 onnxruntime==1.24.1            # CPU inference; swap for onnxruntime-gpu for CUDA
-# opencv-python 5.0.0 is installed by insightface 2.0 as a dependency.
-# Do NOT pin opencv-python-headless here — both packages share the cv2 namespace
-# and having both installed causes a version conflict. insightface 2.0 pulls in
-# opencv-python 5.0.0 automatically; cv2 5.0.0 is fully compatible with this project.
-numpy==2.5.3
 
+numpy==2.5.3
 # ─── Testing ──────────────────────────────────────────────────────────────────
 pytest==8.3.4
 pytest-asyncio==0.24.0

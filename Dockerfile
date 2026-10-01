@@ -1,24 +1,24 @@
-# ─── Stage 1: Build ───────────────────────────────────────────────────────────
-FROM python:3.11-slim AS builder
+# Stage 1 - install all the python packages here
+FROM python:3.12-slim AS builder
 
 WORKDIR /app
 
-# Install system dependencies required by OpenCV and InsightFace
+# opencv and insightface need these linux libraries to work
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libglib2.0-0 \
     libgl1 \
     libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Python dependencies into a separate directory for clean copy
 COPY requirements.txt .
 RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 
-# ─── Stage 2: Runtime ─────────────────────────────────────────────────────────
-FROM python:3.11-slim AS runtime
+# Stage 2 - the actual image that runs the app
 
-# Same system libraries needed at runtime
+FROM python:3.12-slim AS runtime
+
+# need the same libraries here too
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libglib2.0-0 \
     libgl1 \
@@ -27,17 +27,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-# Copy installed packages from builder
+# grab the packages we installed in stage 1
 COPY --from=builder /install /usr/local
 
-# Copy application source
+# copy our app code
 COPY app/ ./app/
 
-# Create data directory (SQLite DB will be stored here)
+# sqlite needs this folder to exist
 RUN mkdir -p data
 
-# ─── Runtime configuration ────────────────────────────────────────────────────
-# These are defaults — override with -e flags or docker-compose environment:
+# default env vars - override these when running the container
 ENV OFFICE_LATITUDE=28.6139 \
     OFFICE_LONGITUDE=77.2090 \
     GEOFENCE_RADIUS_M=100 \
@@ -49,7 +48,6 @@ ENV OFFICE_LATITUDE=28.6139 \
 
 EXPOSE 8000
 
-# The InsightFace model is downloaded on first request and cached in ~/.insightface.
-# Mount a volume at /root/.insightface to persist the model across restarts:
-#   -v insightface_models:/root/.insightface
+# the face model gets downloaded on first run (~500MB), mount a volume
+# at /root/.insightface so it doesn't re-download every time
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

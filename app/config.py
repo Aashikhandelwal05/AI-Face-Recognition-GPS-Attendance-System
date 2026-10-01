@@ -1,34 +1,25 @@
-"""
-app/config.py
-─────────────
-Central configuration loaded from environment variables (or a .env file).
-All other modules import `settings` from here — never read os.environ directly.
-"""
-
 from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Application settings resolved from environment variables / .env file."""
+    # Office location
+    office_latitude: float = 28.6139
+    office_longitude: float = 77.2090
 
-    # ── Office Location ───────────────────────────────────────────────────────
-    office_latitude: float = 28.6139   # degrees
-    office_longitude: float = 77.2090  # degrees
+    # Geofence
+    geofence_radius_m: float = 100.0
 
-    # ── Geofence ──────────────────────────────────────────────────────────────
-    geofence_radius_m: float = 100.0   # metres
+    # Face recognition
+    recognition_threshold: float = 0.4  # cosine similarity lower bound
 
-    # ── Face Recognition ──────────────────────────────────────────────────────
-    recognition_threshold: float = 0.4  # cosine-similarity lower bound
-
-    # ── Security ──────────────────────────────────────────────────────────────
+    # Auth
     api_key: str = "change_me_to_a_secure_random_string"
 
-    # ── Database ──────────────────────────────────────────────────────────────
+    # Database
     database_url: str = "sqlite:///./data/attendance.db"
 
-    # ── App ───────────────────────────────────────────────────────────────────
+    # App
     app_env: str = "development"
     log_level: str = "INFO"
 
@@ -42,10 +33,7 @@ class Settings(BaseSettings):
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    """Return a cached Settings instance (loaded once at startup)."""
     return Settings()
 
 
-# Module-level convenience alias so callers can do:
-#   from app.config import settings
 settings: Settings = get_settings()

@@ -1,13 +1,3 @@
-"""
-app/api/attendance.py
-──────────────────────
-Attendance API route:
-
-  POST /api/v1/attendance/mark — submit selfie + GPS to mark attendance
-
-Protected by X-API-Key. Image is multipart; GPS coordinates are form fields.
-"""
-
 import logging
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
@@ -34,12 +24,6 @@ _MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB
     "/mark",
     response_model=AttendanceMarkResponse,
     summary="Mark attendance via face + GPS",
-    description=(
-        "Submit a selfie image and GPS coordinates. "
-        "Attendance is marked as SUCCESS only when both the face is recognized "
-        "and the employee is within the configured geofence radius. "
-        "Every attempt (success or failure) is recorded for audit purposes."
-    ),
 )
 async def mark_attendance(
     employee_id: str = Form(..., description="Registered employee identifier"),
@@ -48,15 +32,10 @@ async def mark_attendance(
     image: UploadFile = File(..., description="Selfie image (single face, JPEG/PNG)"),
     session: Session = Depends(get_session),
 ) -> AttendanceMarkResponse:
-    """Mark attendance for an employee using face recognition and GPS verification."""
-    # Validate image type
     if image.content_type not in _ALLOWED_CONTENT_TYPES:
         raise HTTPException(
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-            detail=(
-                f"Unsupported file type '{image.content_type}'. "
-                f"Allowed: {sorted(_ALLOWED_CONTENT_TYPES)}"
-            ),
+            detail=f"Unsupported file type '{image.content_type}'. Allowed: {sorted(_ALLOWED_CONTENT_TYPES)}",
         )
 
     image_bytes = await image.read()

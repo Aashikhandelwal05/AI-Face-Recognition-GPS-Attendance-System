@@ -1,16 +1,3 @@
-"""
-app/main.py
-────────────
-FastAPI application factory.
-
-Features:
-  • CORS enabled (configure allowed origins via ALLOWED_ORIGINS env var)
-  • Global X-API-Key security on all /api/* routes
-  • Structured startup logging
-  • Clean OpenAPI docs at /docs and /redoc
-  • GET /health for liveness probes
-"""
-
 import logging
 import sys
 from contextlib import asynccontextmanager
@@ -24,7 +11,6 @@ from app.config import settings
 from app.database import create_db_and_tables
 from app.schemas.common import HealthResponse
 
-# ─── Logging setup ────────────────────────────────────────────────────────────
 logging.basicConfig(
     level=getattr(logging, settings.log_level.upper(), logging.INFO),
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -33,26 +19,18 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-# ─── Lifespan ─────────────────────────────────────────────────────────────────
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Run startup/shutdown logic using the modern lifespan context manager."""
-    # Startup
     logger.info("─── AI Face Recognition + GPS Attendance System ───")
     logger.info("Environment : %s", settings.app_env)
     logger.info("Office GPS  : %.6f, %.6f", settings.office_latitude, settings.office_longitude)
     logger.info("Geofence    : %.0f m", settings.geofence_radius_m)
     logger.info("Threshold   : %.2f", settings.recognition_threshold)
     create_db_and_tables()
-    logger.info("Database tables ready.")
+    logger.info("Database ready.")
     yield
-    # Shutdown (nothing to clean up for SQLite)
-    logger.info("Application shutting down.")
+    logger.info("Shutting down.")
 
-
-# ─── Application instance ─────────────────────────────────────────────────────
 
 app = FastAPI(
     title="AI Face Recognition + GPS Attendance System",
@@ -68,8 +46,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# ─── CORS ─────────────────────────────────────────────────────────────────────
-# In production, replace ["*"] with the specific origin(s) of your frontend.
+# In production, restrict allow_origins to your frontend domain.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -78,14 +55,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ─── Routers ──────────────────────────────────────────────────────────────────
 API_PREFIX = "/api/v1"
-
 app.include_router(face_router.router, prefix=API_PREFIX)
 app.include_router(attendance_router.router, prefix=API_PREFIX)
-
-
-# ─── Health check ─────────────────────────────────────────────────────────────
 
 
 @app.get(
@@ -93,8 +65,6 @@ app.include_router(attendance_router.router, prefix=API_PREFIX)
     response_model=HealthResponse,
     tags=["Health"],
     summary="Liveness probe",
-    description="Returns 200 OK when the application is running. No auth required.",
 )
 def health_check() -> HealthResponse:
-    """Simple health/liveness endpoint — no authentication required."""
     return HealthResponse(status="ok", version="1.0.0")
