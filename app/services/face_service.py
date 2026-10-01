@@ -30,6 +30,7 @@ from app.ai.face_model import (
 )
 from app.config import settings
 from app.models import Employee, FaceEmbedding
+from app.models.attendance import AttendanceRecord
 from app.schemas.face import (
     DeleteResponse,
     EmployeeFaceInfo,
@@ -278,7 +279,13 @@ def get_employee_info(employee_id: str, session: Session) -> EmployeeFaceInfo:
 
 def delete_employee(employee_id: str, session: Session) -> DeleteResponse:
     """
-    Delete an employee and all their face embeddings.
+    Delete an employee and ALL their associated data:
+      • face_embeddings rows
+      • attendance records
+
+    Children must be deleted explicitly before the parent Employee row
+    because the FK columns are NOT NULL (no SET NULL cascade is possible)
+    and SQLite does not support ON DELETE CASCADE by default.
 
     Raises:
         ValueError: If the employee is not found.
@@ -289,18 +296,30 @@ def delete_employee(employee_id: str, session: Session) -> DeleteResponse:
     if not employee:
         raise ValueError(f"Employee '{employee_id}' not found.")
 
+    # ── Delete face embeddings ────────────────────────────────────────────────
     embeddings = session.exec(
         select(FaceEmbedding).where(FaceEmbedding.employee_db_id == employee.id)
     ).all()
-
     deleted_count = len(embeddings)
     for fe in embeddings:
         session.delete(fe)
 
+    # ── Delete attendance records ─────────────────────────────────────────────
+    attendance_records = session.exec(
+        select(AttendanceRecord).where(AttendanceRecord.employee_id == employee.id)
+    ).all()
+    deleted_attendance = len(attendance_records)
+    for record in attendance_records:
+        session.delete(record)
+
+    # ── Delete the employee row itself ────────────────────────────────────────
     session.delete(employee)
     session.commit()
 
-    logger.info("Deleted employee '%s' and %d embedding(s).", employee_id, deleted_count)
+    logger.info(
+        "Deleted employee '%s': %d embedding(s), %d attendance record(s).",
+        employee_id, deleted_count, deleted_attendance,
+    )
     return DeleteResponse(
         message=f"Employee '{employee_id}' and all associated data deleted.",
         employee_id=employee_id,

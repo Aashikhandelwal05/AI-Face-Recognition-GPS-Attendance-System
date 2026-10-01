@@ -9,6 +9,7 @@ The database uses an in-memory SQLite fixture from conftest.py.
 
 import json
 import io
+from datetime import date, datetime, timezone
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -241,3 +242,61 @@ class TestDeleteEmployee:
     def test_delete_nonexistent_employee_returns_404(self, client, api_key):
         resp = client.delete("/api/v1/face/GHOST", headers=_headers(api_key))
         assert resp.status_code == 404
+
+    def test_delete_twice_returns_404_on_second_attempt(self, client, api_key, registered_employee):
+        """Deleting the same employee_id twice must return 404 the second time, not 500."""
+        resp1 = client.delete("/api/v1/face/EMP001", headers=_headers(api_key))
+        assert resp1.status_code == 200
+
+        resp2 = client.delete("/api/v1/face/EMP001", headers=_headers(api_key))
+        assert resp2.status_code == 404
+        assert "not found" in resp2.json()["detail"].lower()
+
+    def test_delete_employee_with_attendance_records_succeeds(
+        self, client, api_key, registered_employee, session
+    ):
+        """
+        Deleting an employee who has existing attendance records must not raise
+        a 500 IntegrityError.  The attendance rows must be removed together with
+        the employee row in a single atomic operation.
+
+        Regression test for: DELETE /api/v1/face/{employee_id} crashing with
+        sqlalchemy.exc.IntegrityError (NOT NULL constraint failed: attendance.employee_id)
+        when the employee has related attendance rows.
+        """
+        from app.models.attendance import AttendanceRecord, AttendanceStatus
+
+        # Seed one attendance record for the registered employee
+        record = AttendanceRecord(
+            employee_id=registered_employee.id,
+            date=date.today(),
+            timestamp=datetime.now(timezone.utc),
+            latitude=28.6139,
+            longitude=77.2090,
+            distance_m=42.0,
+            face_score=0.95,
+            status=AttendanceStatus.SUCCESS,
+        )
+        session.add(record)
+        session.commit()
+
+        # Delete should succeed (200) despite the attendance record
+        resp = client.delete("/api/v1/face/EMP001", headers=_headers(api_key))
+        assert resp.status_code == 200, (
+            f"Expected 200 but got {resp.status_code}: {resp.json()}"
+        )
+        body = resp.json()
+        assert body["employee_id"] == "EMP001"
+        assert body["embeddings_deleted"] == 1
+
+        # Employee must be gone
+        resp2 = client.get("/api/v1/face/EMP001", headers=_headers(api_key))
+        assert resp2.status_code == 404
+
+        # Attendance record must also be gone (no orphans left behind)
+        from sqlmodel import select
+        from app.models.attendance import AttendanceRecord as AR
+        remaining = session.exec(
+            select(AR).where(AR.employee_id == registered_employee.id)
+        ).all()
+        assert remaining == [], "Attendance records were not deleted with the employee"
